@@ -70,7 +70,7 @@ gc()
 ### add fishing year
 cflp$fish_yr <- ifelse(cflp$LAND_MONTH < 7, cflp$LAND_YEAR - 1, cflp$LAND_YEAR)
 cflp <- subset(cflp, COMMON_NAME=='MACKERELS, KING AND CERO' &
-         fish_yr>1998 & fish_yr<2024)
+         fish_yr>1998) #& fish_yr<2024)
 cflp$gear_cat <- ifelse(grepl('GILL',cflp$GEAR_FIN_NAME), 'gn', 'hl')
 
 ### total landings and by state
