@@ -20,10 +20,11 @@ barplot(com[nrow(com):1, ],
         names.arg = c('2000','2024'),
         # main = "Comparison of Shares in 2000 and 2024", 
         ylab = "Share of Landings by Gear Type",
+        yaxt = 'n',
         # legend.text = c('TR','GN','HL','O'), 
         col = rev(cols))
+axis(2, seq(0,1,0.2), labels = paste0(seq(0,100,20),'%'), las = 1)
 legend('topright', xpd = T, inset = c(-0.3, 0),
        legend = c('Troll','Gillnet','Handline','Other'), 
-       fill = cols,
-       cex = .8)
+       fill = cols, cex = .8, bty = 'n')
 dev.off()
