@@ -7,12 +7,15 @@ library(terra)
 library(maps)
 library(marmap)
 library(cmocean)
-
+library(sf)
 bathy <- getNOAA.bathy(-99,-75,23,40,resolution = 1)
 
 
 setwd("C:/Users/brendan.turley/Documents/data/shapefiles/Florida_Shoreline__1_to_40_2C000_Scale_-shp")
 fl_shp <- vect('Florida_Shoreline__1_to_40_2C000_Scale_.shp')
+# Leaflet requires longitude/latitude coordinates
+fl_shp <- project(fl_shp, "EPSG:4326")
+fl_sf <- st_as_sf(fl_shp)
 
 ### load observer data
 setwd("C:/Users/brendan.turley/Documents/data/Fishery_observer_data/GillnetExtraction for Coastal Pelagics20240924044848/Gillnet Request (09_24_24)/Gillnet Request (09_24_24)")
@@ -40,15 +43,121 @@ animal <- read_excel('ANIMAL_LOG.xlsx') |>
 kmk_h <- subset(haul, TARGET_SPECIES=='King Mackerel')
 kmk_id <- sort(unique(kmk_h$TRIP_ID))
 
+kmk_peek <- subset(catch, is.element(TRIP_ID, kmk_id))
+kmk_c <- subset(catch, is.element(TRIP_ID, kmk_id), 
+  select = c(TRIP_ID, HAUL_NBR, SP_COMMON_NAME, TOTAL_NUM_KEPT)) |>
+  subset(SP_COMMON_NAME=='King Mackerel') |>
+  subset(TOTAL_NUM_KEPT > 0)
+
+kmk_hc <- subset(kmk_h, CATCH == 'Y') |>
+  merge(kmk_c, by = c("TRIP_ID", "HAUL_NBR"), all.x = TRUE)
+
+kmk_t <- subset(trip, TRIP_ID %in% kmk_id, select = c(TRIP_ID, DATE_LANDED, LANDING_CITY, LANDING_STATE))
+kmk_t$LANDING_CITY[grep("everglades", kmk_t$LANDING_CITY, ignore.case = TRUE)] <- "EVERGLADES CITY"
+kmk_t$LANDING_CITY[grep("FORT MYERS", kmk_t$LANDING_CITY, ignore.case = TRUE)] <- "FORT MYERS"
+table(kmk_t$DATE_LANDED |> year(), kmk_t$LANDING_CITY)
 
 #### ---- ####
+library(tidygeocoder)
+library(dplyr)
+
+cities <- tibble::tibble(
+  city = unique(kmk_t$LANDING_CITY),
+  state = 'FL',
+  country = "United States"
+)
+port_coords <- cities |>
+  geocode(
+    city = city,
+    state = state,
+    method = "osm",
+    lat = latitude,
+    long = longitude
+  )
+
 library(leaflet)
 
-kmk_locs <- data.frame(long = -kmk_h$HAUL_BEGIN_LONG_CONV,
-                       lat = kmk_h$HAUL_BEGIN_LAT_CONV)
+kmk_locs <- data.frame(long = -kmk_hc$HAUL_BEGIN_LONG_CONV,
+  lat = kmk_hc$HAUL_BEGIN_LAT_CONV,
+  year = year(kmk_hc$SET_END_DATE),
+  date = kmk_hc$SET_END_DATE,
+  num_KGM = kmk_hc$TOTAL_NUM_KEPT) |> na.omit()
 
-leaflet(kmk_locs) %>% addTiles() %>% addMarkers()
+# leaflet(kmk_locs) %>% addTiles() %>% addMarkers()
+
+year_pal <- colorFactor(
+  palette = "rocket",
+  domain = kmk_locs$year
+)
+
+map <- leaflet(kmk_locs) |>
+  # addTiles() |>
+  addProviderTiles("Esri.OceanBasemap") |>
+  # addProviderTiles("Stadia.AlidadeSatellite") |>
+  addCircleMarkers(
+    lng = ~long,
+    lat = ~lat,
+    color = 'black',
+    fillColor = ~year_pal(year),
+    fillOpacity = 0.8,
+    radius = ~log(num_KGM),
+    stroke = T,
+    weight = 2,
+    popup = ~paste0(
+    "Date: ", year,
+    "<br>Latitude: ", lat,
+    "<br>Longitude: ", long,
+    "<br>Number Kept: ", num_KGM)
+  ) |>
+  addLegend(
+    position = "bottomright",
+    pal = year_pal,
+    values = ~year,
+    title = "Year"
+  ) |>
+  addAwesomeMarkers(
+    data = port_coords,
+    lng = ~longitude,
+    lat = ~latitude,
+    icon = awesomeIcons(
+      icon = "anchor",
+      library = "fa",
+      markerColor = "blue",
+      iconColor = "white"
+    ),
+    group = "Ports",
+    popup = ~city
+  ) #|>
+  # addPolygons(
+  #   data = fl_sf,
+  #   color = "black",
+  #   weight = 1,
+  #   fillColor = "transparent",
+  #   fillOpacity = 0.2
+  # )
+
+map
+
+setwd("C:/Users/brendan.turley/Documents/R_projects/Looking_4_CMP/figs")
+htmlwidgets::saveWidget(
+  map,
+  "kmk_map.html",
+  selfcontained = TRUE
+)
 #### ---- ####
+
+yr_cent <- aggregate(cbind(long, lat) ~ year, data = kmk_locs, FUN = mean)
+
+plot(yr_cent$long, yr_cent$lat, type = 'b', pch = 19, asp = 1)
+points(kmk_locs$long, kmk_locs$lat, col = 'red', pch = 19)
+
+plot(kmk_locs$long, kmk_locs$lat, col = 'red', pch = 19, asp = 1)
+points(yr_cent$long, yr_cent$lat, col = 'blue', pch = 19)
+
+set_km <- kmeans(kmk_locs[, c("long", "lat")], centers = 6)
+kmk_locs$cluster <- set_km$cluster
+plot(kmk_locs$long, kmk_locs$lat, col = kmk_locs$cluster, pch = 19, asp = 1)
+plot(year(kmk_locs$date), kmk_locs$cluster)
 
 ### number of unique trips = 78
 length(kmk_id)
