@@ -1,5 +1,5 @@
 data/
-.html
+figs/*.html
 
 # History files
 .Rhistory
