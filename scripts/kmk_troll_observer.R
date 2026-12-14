@@ -2,6 +2,7 @@
 library(lubridate)
 library(readxl)
 library(terra)
+library(cmocean)
 
 setwd("C:/Users/brendan.turley/Documents/data/Fishery_observer_data/ReefExtraction for Coastal Pelagics (i.e. Trollin20240924044830")
 data <- read_xlsx('Trolling Reef Observer Program Request (09_24_24).xlsx')
@@ -41,6 +42,7 @@ length(unique(kmk$TRIPNUMBER))
 length(unique(kmk$VESSEL_ID))
 
 hist(kmk$FISHING_DEPTH_M)
+summary(kmk$FISHING_DEPTH_M)
 
 plot(kmk$FISHING_DEPTH_M, kmk$LENGTH_MM)
 plot(kmk$WEIGHT_KG,kmk$LENGTH_MM)
@@ -67,7 +69,7 @@ aggregate(SPECIES_ITIS ~ TRIPNUMBER, kmk, length) |>
   merge(aggregate(DEPART_CITY_NAME ~ TRIPNUMBER, kmk, function(x) x[1]), by = 'TRIPNUMBER') |>
   merge(aggregate(DEPART_DATE ~ TRIPNUMBER, kmk, function(x) x[1]), by = 'TRIPNUMBER')
 
-aggregate(data$SPECIES_ITIS, by = list(data$TRIPNUMBER), function(x) length(which(x=='172435')))
+aggregate(kmk$SPECIES_ITIS, by = list(kmk$TRIPNUMBER), function(x) length(which(x=='172435')))
 
 
 trip_dates <- aggregate(DEPART_DATE ~ TRIPNUMBER, data = data, function(x) x[1])
@@ -133,3 +135,24 @@ table(kmk$LAND_MONTH, kmk$DEPART_ST_ABRV)
 table(kmk$LAND_YEAR, kmk$LAND_MONTH)
 
 
+#### kmk trips
+kmk <- subset(data, SPECIES_ITIS=='172435')
+kmk_trp <- unique(kmk$TRIPNUMBER)
+
+kmk_trips <- subset(data, TRIPNUMBER %in% kmk_trp)
+
+table(kmk_trips$COMMON_NAME, kmk_trips$LAND_YEAR) |> addmargins()
+
+plot(kmk_trips$LON_BEGIN_SET, kmk_trips$LAT_BEGIN_SET, 
+     col = as.factor(kmk_trips$DEPART_ST_ABRV), pch = 16, asp = 1)
+with(subset(kmk_trips, LAND_MONTH>=12 | LAND_MONTH<=2),
+     points(LON_BEGIN_SET, LAT_BEGIN_SET, pch = 21, asp = 1))
+
+cols <- cmocean('curl')(13)[1:12]
+pts <- c(21,23:25) |> rep(3)
+
+plot(kmk_trips$LON_BEGIN_SET, kmk_trips$LAT_BEGIN_SET, 
+     bg = cols[kmk_trips$LAND_MONTH], pch = pts[kmk_trips$LAND_MONTH],
+     asp = 1)
+legend('bottomleft', legend = 1:12, pt.bg = cols, pch = pts, 
+     horiz = F, title = 'Month', cex = .8, ncol = 4)
