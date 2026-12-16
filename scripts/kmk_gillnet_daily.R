@@ -91,7 +91,8 @@ for(i in yrs){
   n <- n + 1
 }
 
-setwd("C:/Users/brendan.turley/Documents/R_projects/misc-noaa-scripts/figs")
+# setwd("C:/Users/brendan.turley/Documents/R_projects/misc-noaa-scripts/figs")
+setwd('c:/Users/brendan.turley/Documents/R_projects/Looking_4_CMP/figs')
 png('kmk_gn_daily_combined.png', width = 8, height = 6, res = 300, units = 'in')
 plot(0:60, seq(0,.61,length.out=61), typ='n', las = 1, 
      xlab = 'Days open', ylab = "Landings proportion")
@@ -106,7 +107,8 @@ for(i in yrs){
 legend('topright',legend=seq(2012,2024),lwd=2,col=cols[1:13],bty='n',cex=.7)
 dev.off()
 
-setwd("C:/Users/brendan.turley/Documents/R_projects/misc-noaa-scripts/figs")
+# setwd("C:/Users/brendan.turley/Documents/R_projects/misc-noaa-scripts/figs")
+setwd('c:/Users/brendan.turley/Documents/R_projects/Looking_4_CMP/figs')
 png('kmk_gn_daily_combined2.png', width = 8, height = 6, res = 300, units = 'in')
 plot(0:60, seq(0,1,length.out=61), typ='n', las = 1, 
      xlab = 'Days open', ylab = "Landings proportion")
