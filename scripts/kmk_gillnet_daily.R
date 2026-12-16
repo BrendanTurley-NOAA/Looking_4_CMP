@@ -12,7 +12,7 @@ library(viridisLite)
 # seasonviridisLite# season open
 open <- as_tibble(data.frame(YEAR = 2012:2024, open = (ymd(holiday(year=2012:2024,  USMLKingsBirthday)) + 1)))
 
-setwd("C:/Users/brendan.turley/Documents/CMP/data")
+setwd("C:/Users/brendan.turley/Documents/CMP/data/gillnet_landings")
 # season info
 open_close <- read_excel('kmk_gilnet-open-close.xlsx')
 open$close <- as.Date(subset(open_close, year>2011)$close)
@@ -202,3 +202,43 @@ plot(kmk_yr$YEAR, daily_land$wt_convert/num_vess$VESSEL_ID)
 boxplot(kmk_gn_d$wt_convert~kmk_gn_d$YEAR)
 boxplot(kmk_gn_d$wt_convert2~kmk_gn_d$YEAR)
 quantile(kmk_gn_d$wt_convert)
+
+
+
+### daily landings date 2024
+kmk_gn_d
+
+yr_2024 <- subset(kmk_gn_d, YEAR==2024)
+yr_2024_tot <- aggregate(wt_convert ~ as.Date(LANDED_DATE), data = yr_2024, sum, na.rm = T) |>
+  setNames(c('LANDED_DATE','wt_convert'))
+
+png('kmk_gn_daily_2024.png', width = 7, height = 5, res = 300, units = 'in')
+plot(yr_2024_tot$LANDED_DATE, yr_2024_tot$wt_convert/1000, 
+  typ = 'h', lwd = 10, lend = 1, col = 1, las = 1, xaxt = 'n',
+  xlab = '', ylab = 'KGM landings (1000s lbs)', main = '2024 daily landings')
+points(yr_2024_tot$LANDED_DATE, (yr_2024_tot$wt_convert/1000)-.1, 
+  typ = 'h', lwd = 8, lend = 1, col = 'darkorange')
+axis(1, at = seq(as.Date('2024-01-01'), as.Date('2024-06-30'), by = '1 week'), 
+     labels = format(seq(as.Date('2024-01-01'), as.Date('2024-06-30'), by = '1 week'), '%b-%d'))
+dev.off()
+
+yr <- unique(kmk_gn_d$YEAR)
+
+par(mfrow = c(4,4), mar = c(4,4,2,1))
+for(i in yr){
+  yr_tmp <- subset(kmk_gn_d, YEAR==i)
+  yr_tot <- aggregate(wt_convert ~ as.Date(LANDED_DATE), data = yr_tmp, sum, na.rm = T) |>
+    setNames(c('LANDED_DATE','wt_convert'))
+
+  if(diff(c(yr_tot$LANDED_DATE[1],yr_tot$LANDED_DATE[nrow(yr_tot)]))<14){
+    dt_by <- 'day'
+  } else {
+    dt_by <- '1 week'
+  }
+
+  plot(yr_tot$LANDED_DATE, yr_tot$wt_convert/1000, 
+  typ = 'h', lwd = 3, lend = 1, col = 'darkorange', las = 1, xaxt = 'n',
+  xlab = '', ylab = 'KGM landings (1000s lbs)', main = paste(i, 'daily landings'))
+axis(1, at = seq(as.Date(paste(i, '-01-01', sep='')), as.Date(paste(i, '-06-30', sep='')), by = dt_by), 
+     labels = format(seq(as.Date(paste(i, '-01-01', sep='')), as.Date(paste(i, '-06-30', sep='')), by = dt_by), '%b-%d'))
+}

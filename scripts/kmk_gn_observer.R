@@ -8,8 +8,9 @@ library(maps)
 library(marmap)
 library(cmocean)
 library(sf)
-bathy <- getNOAA.bathy(-99,-75,23,40,resolution = 1)
+library(NISTunits)
 
+bathy <- getNOAA.bathy(-99,-75,23,40,resolution = 1)
 
 setwd("C:/Users/brendan.turley/Documents/data/shapefiles/Florida_Shoreline__1_to_40_2C000_Scale_-shp")
 fl_shp <- vect('Florida_Shoreline__1_to_40_2C000_Scale_.shp')
@@ -42,6 +43,12 @@ animal <- read_excel('ANIMAL_LOG.xlsx') |>
 #                   GEAR_TYPE=='GILL NETS, DRIFT, RUNAROUND')
 kmk_h <- subset(haul, TARGET_SPECIES=='King Mackerel')
 kmk_id <- sort(unique(kmk_h$TRIP_ID))
+
+boxplot(kmk_h$SET_BEGIN_TEMP, kmk_h$HAUL_BEGIN_TEMP)
+boxplot(kmk_h$SET_BEGIN_TEMP~year(kmk_h$SET_BEGIN_DATE), 
+  varwidth=T, at = sort(unique(year(kmk_h$SET_BEGIN_DATE))), outline = T, lty = 1)
+boxplot(kmk_h$HAUL_BEGIN_TEMP~year(kmk_h$HAUL_BEGIN_DATE), 
+  varwidth=T, at = sort(unique(year(kmk_h$HAUL_BEGIN_DATE))), outline = T, lty = 1)
 
 kmk_peek <- subset(catch, is.element(TRIP_ID, kmk_id))
 kmk_c <- subset(catch, is.element(TRIP_ID, kmk_id), 
@@ -178,6 +185,35 @@ hist(kmk_h$SET_BEGIN_TEMP, breaks = seq(58,81,1))
 hist(kmk_h$HAUL_BEGIN_TEMP, breaks = seq(60, 82, 1))
 boxplot(kmk_h$SET_BEGIN_TEMP, kmk_h$HAUL_BEGIN_TEMP)
 
+set_degc <- NISTdegFtOdegC(kmk_hc$SET_BEGIN_TEMP)
+haul_degc <- NISTdegFtOdegC(kmk_hc$HAUL_BEGIN_TEMP)
+
+setwd('c:/Users/brendan.turley/Documents/R_projects/Looking_4_CMP/figs')
+png('kmk_temp_boxplot.png', width = 10, height = 6, units = 'in', res = 300)
+par(mar = c(5, 4, 1, 1))
+layout(matrix(c(1,2), nrow = 1, byrow = T), widths = c(1.5, 3))
+boxplot(set_degc, haul_degc, 
+  ylim = c(min(c(set_degc, haul_degc), na.rm = T), max(c(set_degc, haul_degc), na.rm = T)),
+  horizontal = F, outline = F, lty = 1, staplewex = 0, lwd = 2, las = 1,
+  names = c('Set', 'Haul'), ylab = 'Temperature (deg C)')
+points(jitter(rep(1, length(set_degc)), 16), set_degc, pch = 21, 
+  bg = rgb(34, 139, 34, alpha = .7*255, maxColorValue = 255))
+points(jitter(rep(2, length(haul_degc)), 8), haul_degc, pch = 24, 
+  bg = rgb(153, 50, 204, alpha = .7*255, maxColorValue = 255))
+abline(h = c(20, 26), lty = 5, lwd = 2, col = 2)
+
+plot(as.Date(kmk_hc$SET_BEGIN_DATE), set_degc, 
+  pch = 21, bg = rgb(34, 139, 34, alpha = .5*255, maxColorValue = 255),
+  ylab = '', xlab = 'Year', xaxt = 'n', las = 1, cex = kmk_hc$TOTAL_NUM_KEPT/ max(kmk_hc$TOTAL_NUM_KEPT, na.rm = T) * 3,
+  ylim = c(min(c(set_degc, haul_degc), na.rm = T), max(c(set_degc, haul_degc), na.rm = T)))
+axis.Date(1, at = seq(as.Date('1998-01-01'), as.Date('2024-12-31'), by = 'year'), format = '%Y')
+points(as.Date(kmk_h$HAUL_BEGIN_DATE)+60, haul_degc, 
+  pch = 24, bg = rgb(153, 50, 204, alpha = .5*255, maxColorValue = 255),
+  cex = kmk_hc$TOTAL_NUM_KEPT/ max(kmk_hc$TOTAL_NUM_KEPT, na.rm = T) * 3)
+abline(h = c(20, 26), lty = 5, lwd = 2, col = 2)
+dev.off()
+
+
 barplot(table(kmk_h$BOTTOM_TYPE_DESC))
 
 hist(kmk_h$BOTTOM_DEPTH_FT)
@@ -212,6 +248,10 @@ kmk_t <- subset(trip, is.element(TRIP_ID, kmk_id))
 length(unique(kmk_t$VESSEL_NAME))
 addmargins(table(kmk_t$VESSEL_NAME))
 addmargins(table(kmk_t$LANDING_CITY))
+
+aggregate(VESSEL_NAME ~ year(DATE_LANDED), data = kmk_t, 
+  function(x) cbind(length(unique(x)) ,length(unique(x))/14)) |>
+  setNames(c('year','vessels'))
 
 barplot(table(kmk_t$SEA_DAYS))
 
