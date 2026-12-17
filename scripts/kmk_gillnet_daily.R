@@ -76,7 +76,9 @@ out <- out[which(out$days_open<60),]
 
 # matplot(all_d, typ ='s', lty = 1)
 # matplot(all_d_c, typ ='l', lty = 1)
-
+out_m <- matrix(out$pro, nrow = 59, ncol = 13)
+image(1:59, 2012:2024, out_m, xlab = 'Days open', ylab = 'Year', las = 1)
+image(2012:2024, 1:59, t(out_m), xlab = 'Year', ylab = 'Days open', las = 1)
 
 cols <- cmocean('phase')(length(yrs))
 cols <- turbo(length((yrs)))

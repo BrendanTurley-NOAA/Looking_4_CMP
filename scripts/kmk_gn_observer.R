@@ -64,12 +64,23 @@ kmk_t$LANDING_CITY[grep("everglades", kmk_t$LANDING_CITY, ignore.case = TRUE)] <
 kmk_t$LANDING_CITY[grep("FORT MYERS", kmk_t$LANDING_CITY, ignore.case = TRUE)] <- "FORT MYERS"
 table(kmk_t$DATE_LANDED |> year(), kmk_t$LANDING_CITY)
 
+ kmk_merge <- merge(kmk_t, kmk_hc, by = 'TRIP_ID', all.x = TRUE) |>
+  subset(!is.na(SET_BEGIN_LAT_CONV)) |>
+  subset(!is.na(SET_BEGIN_LONG_CONV)) |>
+  subset(!is.na(TOTAL_NUM_KEPT)) |>
+  subset(!is.na(SET_BEGIN_TEMP)) |>
+  subset(!is.na(HAUL_BEGIN_TEMP))
+
+dealer_tot <- aggregate(TOTAL_NUM_KEPT ~ LANDING_CITY, data = kmk_merge, sum, na.rm = T) |>
+  setNames(c('city','num_KGM')) |>
+  arrange(desc(num_KGM))
+
 #### ---- ####
 library(tidygeocoder)
 library(dplyr)
 
 cities <- tibble::tibble(
-  city = unique(kmk_t$LANDING_CITY),
+  city = unique(dealer_tot$city),
   state = 'FL',
   country = "United States"
 )
@@ -80,7 +91,8 @@ port_coords <- cities |>
     method = "osm",
     lat = latitude,
     long = longitude
-  )
+  ) |>
+  merge(dealer_tot, by.x = 'city', by.y = 'city', all.x = T)
 
 library(leaflet)
 
@@ -88,7 +100,8 @@ kmk_locs <- data.frame(long = -kmk_hc$HAUL_BEGIN_LONG_CONV,
   lat = kmk_hc$HAUL_BEGIN_LAT_CONV,
   year = year(kmk_hc$SET_END_DATE),
   date = kmk_hc$SET_END_DATE,
-  num_KGM = kmk_hc$TOTAL_NUM_KEPT) |> na.omit()
+  num_KGM = kmk_hc$TOTAL_NUM_KEPT,
+  set_degC = NISTdegFtOdegC(kmk_hc$SET_BEGIN_TEMP)) |> na.omit()
 
 # leaflet(kmk_locs) %>% addTiles() %>% addMarkers()
 
@@ -107,14 +120,15 @@ map <- leaflet(kmk_locs) |>
     color = 'black',
     fillColor = ~year_pal(year),
     fillOpacity = 0.8,
-    radius = ~log(num_KGM),
+    radius = ~(num_KGM) / max(num_KGM, na.rm = T) * 20,
     stroke = T,
     weight = 2,
     popup = ~paste0(
     "Date: ", year,
     "<br>Latitude: ", lat,
     "<br>Longitude: ", long,
-    "<br>Number Kept: ", num_KGM)
+    "<br>Number Kept: ", num_KGM,
+    "<br>Set Temperature (deg C): ", round(set_degC, 2))
   ) |>
   addLegend(
     position = "bottomright",
@@ -133,7 +147,9 @@ map <- leaflet(kmk_locs) |>
       iconColor = "white"
     ),
     group = "Ports",
-    popup = ~city
+    popup = ~paste0(
+      city,
+      "<br>Number of KGM Landed: ", num_KGM)
   ) #|>
   # addPolygons(
   #   data = fl_sf,
@@ -213,6 +229,17 @@ points(as.Date(kmk_h$HAUL_BEGIN_DATE)+60, haul_degc,
 abline(h = c(20, 26), lty = 5, lwd = 2, col = 2)
 dev.off()
 
+
+plot(set_degc, kmk_hc$SET_BEGIN_LAT_CONV, 
+  pch = 21, bg = rgb(34, 139, 34, alpha = .5*255, maxColorValue = 255),
+  ylab = 'Latitude', xlab = 'Temperature (deg c)', las = 1, 
+  cex = kmk_hc$TOTAL_NUM_KEPT/ max(kmk_hc$TOTAL_NUM_KEPT, na.rm = T) * 3)
+abline(v = c(20, 26), lty = 5, lwd = 2, col = 2)
+
+plot(-kmk_hc$SET_BEGIN_LONG_CONV, kmk_hc$SET_BEGIN_LAT_CONV, 
+  pch = 21, bg = rgb(34, 139, 34, alpha = .5*255, maxColorValue = 255),
+  ylab = 'Latitude', xlab = 'Longitude', las = 1, asp = 1,
+  cex = set_degc / max(set_degc, na.rm = T))
 
 barplot(table(kmk_h$BOTTOM_TYPE_DESC))
 
